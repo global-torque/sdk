@@ -4,6 +4,11 @@ All notable public changes are recorded here. The package follows semantic
 versioning. Before `1.0`, breaking API changes require a new minor version;
 patch releases preserve the supported API.
 
+## Unreleased
+
+- Corrected `UserRetrieveResponse.phone` validation to accept an empty optional
+  phone value while retaining the minimum length for nonempty values.
+
 ## 0.6.0 - 2026-11-17
 
 - Corrected public offer `valuation`, `amount_raised`, and `target_raise`
