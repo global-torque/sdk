@@ -4,6 +4,11 @@ All notable public changes are recorded here. The package follows semantic
 versioning. Before `1.0`, breaking API changes require a new minor version;
 patch releases preserve the supported API.
 
+## 0.6.2 - 2026-12-01
+
+- Corrected `UserRetrieveResponse.phone` validation to accept an empty optional
+  phone value while retaining the minimum length for nonempty values.
+
 ## 0.6.1 - 2026-11-27
 
 - Added the `@global-torque/sdk/websocket` subpath with an instance-scoped native

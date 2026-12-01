@@ -54262,8 +54262,15 @@ export const userRetrieveResponseSchema = {
       type: 'string',
     },
     phone: {
-      minLength: 9,
-      type: 'string',
+      anyOf: [
+        {
+          const: '',
+        },
+        {
+          minLength: 9,
+          type: 'string',
+        },
+      ],
     },
     profiles: {
       items: {

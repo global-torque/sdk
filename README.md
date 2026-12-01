@@ -131,6 +131,10 @@ resource validator exposes `.exact(value)` as an opt-in strict-schema canary.
 Resource validators can add an operation projection after wire validation; for
 example, offer reads require the identifiers their routing and feature models
 actually use without making unrelated optional fields availability gates.
+
+The first-party user resource preserves an omitted `phone` field and accepts an
+empty string when the service returns no phone number. A nonempty phone value
+must contain at least nine characters.
 Validator failures become `SdkResponseValidationError` instances with only a
 bounded validation mode, schema keyword, and JSON pointer; response bodies and
 validator messages are not copied into errors.

@@ -243,6 +243,25 @@ describe('first-party contract resources', () => {
     profileContext.transport.dispose();
   });
 
+  it('accepts empty optional user phones and rejects malformed user responses', async () => {
+    const context = setup('profiles', [
+      jsonResponse({ image_link_id: null, phone: '' }),
+      jsonResponse({ image_link_id: null, phone: '12345678' }),
+      jsonResponse({ image_link_id: null, phone: 42 }),
+      jsonResponse({ phone: '' }),
+    ]);
+    const users = createUsersResource(context.client);
+
+    await expect(users.get()).resolves.toMatchObject({
+      data: { image_link_id: null, phone: '' },
+    });
+    await expect(users.get()).rejects.toBeInstanceOf(SdkResponseValidationError);
+    await expect(users.get()).rejects.toBeInstanceOf(SdkResponseValidationError);
+    await expect(users.get()).rejects.toBeInstanceOf(SdkResponseValidationError);
+
+    context.transport.dispose();
+  });
+
   it('covers every admitted profile operation with generated request validation', async () => {
     const individual = {
       address1: '1 Main St',
