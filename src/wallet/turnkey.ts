@@ -1,4 +1,5 @@
 import { encryptOtpCodeToBundle, fromDerSignature } from '@turnkey/crypto';
+import { IframeStamper, KeyFormat } from '@turnkey/iframe-stamper';
 import {
   Turnkey,
   defaultEthereumAccountAtIndex,
@@ -111,6 +112,224 @@ export interface TurnkeyBrowserRuntime {
     identity: Pick<TurnkeyBrowserIdentity, 'subOrganizationId' | 'walletAddress'>,
   ): Promise<LocalAccount>;
   reset(): Promise<void>;
+}
+
+/** @alpha */
+export type TurnkeyWalletAccountExportErrorCode =
+  | 'cancelled'
+  | 'expired'
+  | 'mismatch'
+  | 'duplicate'
+  | 'unsupported'
+  | 'incomplete'
+  | 'timeout'
+  | 'provider_failure';
+
+/** @alpha */
+export class TurnkeyWalletAccountExportError extends Error {
+  constructor(readonly code: TurnkeyWalletAccountExportErrorCode) {
+    super(`Turnkey wallet account export: ${code}`);
+    this.name = 'TurnkeyWalletAccountExportError';
+  }
+}
+
+/** @alpha */
+export interface TurnkeyWalletAccountExport {
+  readonly displayed: Promise<{ status: 'displayed'; expiresAt: number }>;
+  dispose(): void;
+}
+
+const activeWalletExports = new WeakMap<TurnkeyBrowserRuntime, () => void>();
+let exportFrameSequence = 0;
+
+/**
+ * Display an exact wallet account through Turnkey's isolated export iframe.
+ * The handle and its result never contain the export bundle or private key.
+ * @alpha
+ */
+export function startTurnkeyWalletAccountExport(input: {
+  runtime: TurnkeyBrowserRuntime;
+  identity: TurnkeyBrowserIdentity;
+  iframeContainerId: string;
+  signal?: AbortSignal;
+}): TurnkeyWalletAccountExport {
+  const { runtime, signal } = input;
+  const identity = { ...input.identity };
+  const generation = runtime.generation;
+  const deadline = Date.now() + 60_000;
+  let stamper: IframeStamper | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+  let settled = false;
+  let rejectDisplayed!: (error: TurnkeyWalletAccountExportError) => void;
+  let resolveDisplayed!: (result: { status: 'displayed'; expiresAt: number }) => void;
+  const displayed = new Promise<{ status: 'displayed'; expiresAt: number }>((resolve, reject) => {
+    resolveDisplayed = resolve;
+    rejectDisplayed = reject;
+  });
+  const stop = (code: TurnkeyWalletAccountExportErrorCode) => {
+    if (stopped) return;
+    stopped = true;
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
+    stamper?.clear();
+    if (activeWalletExports.get(runtime) === cancel) activeWalletExports.delete(runtime);
+    if (!settled) {
+      settled = true;
+      rejectDisplayed(new TurnkeyWalletAccountExportError(code));
+    }
+  };
+  const cancel = () => stop('cancelled');
+  const onAbort = () => cancel();
+  const handle = { displayed, dispose: cancel };
+  if (activeWalletExports.has(runtime)) {
+    stop('duplicate');
+    return handle;
+  }
+  activeWalletExports.set(runtime, cancel);
+  signal?.addEventListener('abort', onAbort, { once: true });
+  if (signal?.aborted) {
+    cancel();
+    return handle;
+  }
+  timer = setTimeout(() => stop('timeout'), 60_000);
+
+  void (async () => {
+    const fail = (code: TurnkeyWalletAccountExportErrorCode): never => {
+      throw new TurnkeyWalletAccountExportError(code);
+    };
+    const checkGeneration = () => {
+      if (stopped || signal?.aborted || runtime.generation !== generation) fail('cancelled');
+    };
+    const address = normalizeAddress(identity.walletAddress);
+    if (
+      !address ||
+      !textValue(identity.subOrganizationId) ||
+      !textValue(identity.userId) ||
+      !textValue(identity.walletId) ||
+      !textValue(identity.accountId)
+    )
+      fail('mismatch');
+    if (typeof document === 'undefined' || typeof MessageChannel === 'undefined') {
+      fail('unsupported');
+    }
+    const container = document.getElementById(input.iframeContainerId);
+    if (!container) fail('unsupported');
+    type ExportClient = Pick<TurnkeySdkIndexedDbClient, 'getWhoami' | 'exportWalletAccount'>;
+    const client = (await runtime.getClient()) as TurnkeyIndexedDbClient & Partial<ExportClient>;
+    checkGeneration();
+    if (
+      typeof client.getWhoami !== 'function' ||
+      typeof client.exportWalletAccount !== 'function'
+    ) {
+      fail('unsupported');
+    }
+    const exportClient = client as TurnkeyIndexedDbClient & ExportClient;
+    const session = await runtime.getSession();
+    checkGeneration();
+    const expiresAt = Number(session?.expiry);
+    if (!Number.isFinite(expiresAt) || expiresAt <= Math.floor(Date.now() / 1000)) fail('expired');
+    clearTimeout(timer);
+    const expiryMs = expiresAt * 1000;
+    timer = setTimeout(
+      () => stop(expiryMs <= deadline ? 'expired' : 'timeout'),
+      Math.max(0, Math.min(expiryMs, deadline) - Date.now()),
+    );
+    try {
+      assertTurnkeySessionIdentity(session, {
+        organizationId: identity.subOrganizationId,
+        userId: identity.userId,
+        requireUnexpired: true,
+      });
+    } catch {
+      fail('mismatch');
+    }
+    const publicKey = await client.getPublicKey();
+    checkGeneration();
+    if (!publicKey) fail('mismatch');
+    const resolved = await resolveTurnkeyWalletAccount(client, {
+      organizationId: identity.subOrganizationId,
+      walletId: identity.walletId,
+      accountId: identity.accountId,
+      walletAddress: address,
+    }).catch(() => fail('mismatch'));
+    checkGeneration();
+    const whoami = await exportClient.getWhoami({ organizationId: identity.subOrganizationId });
+    checkGeneration();
+    if (whoami.organizationId !== identity.subOrganizationId || whoami.userId !== identity.userId) {
+      fail('mismatch');
+    }
+    const checkCurrent = async () => {
+      checkGeneration();
+      const currentSession = await runtime.getSession();
+      checkGeneration();
+      if (
+        Number(currentSession?.expiry) !== expiresAt ||
+        expiresAt <= Math.floor(Date.now() / 1000)
+      )
+        fail('expired');
+      try {
+        assertTurnkeySessionIdentity(currentSession, {
+          organizationId: identity.subOrganizationId,
+          userId: identity.userId,
+          requireUnexpired: true,
+        });
+      } catch {
+        fail('mismatch');
+      }
+      const currentKey = await client.getPublicKey();
+      checkGeneration();
+      if (expiresAt <= Math.floor(Date.now() / 1000)) fail('expired');
+      if (currentKey !== publicKey) fail('mismatch');
+    };
+    stamper = new IframeStamper({
+      iframeUrl: 'https://export.turnkey.com',
+      iframeElementId: `turnkey-account-export-${String(++exportFrameSequence)}`,
+      iframeContainer: container,
+    });
+    const targetPublicKey = await stamper.init();
+    checkGeneration();
+    if (!textValue(targetPublicKey)) fail('incomplete');
+    await checkCurrent();
+    checkGeneration();
+    if (expiresAt <= Math.floor(Date.now() / 1000)) fail('expired');
+    const response = await exportClient.exportWalletAccount({
+      organizationId: identity.subOrganizationId,
+      address: resolved.walletAddress,
+      targetPublicKey,
+    });
+    checkGeneration();
+    const activity = (response as { activity?: { status?: string; organizationId?: string } })
+      .activity;
+    if (activity?.status !== 'ACTIVITY_STATUS_COMPLETED') fail('incomplete');
+    if (
+      activity?.organizationId !== identity.subOrganizationId ||
+      normalizeAddress(response.address).toLowerCase() !== resolved.walletAddress.toLowerCase()
+    )
+      fail('mismatch');
+    if (!textValue(response.exportBundle)) fail('incomplete');
+    await checkCurrent();
+    checkGeneration();
+    if (expiresAt <= Math.floor(Date.now() / 1000)) fail('expired');
+    const acknowledged: unknown = await stamper.injectKeyExportBundle(
+      response.exportBundle,
+      identity.subOrganizationId,
+      KeyFormat.Hexadecimal,
+    );
+    checkGeneration();
+    if (acknowledged !== true) fail('incomplete');
+    await checkCurrent();
+    checkGeneration();
+    if (expiresAt <= Math.floor(Date.now() / 1000)) fail('expired');
+    clearTimeout(timer);
+    timer = setTimeout(() => stop('expired'), Math.max(0, expiresAt * 1000 - Date.now()));
+    settled = true;
+    resolveDisplayed({ status: 'displayed', expiresAt });
+  })().catch((error: unknown) => {
+    if (stopped) return;
+    stop(error instanceof TurnkeyWalletAccountExportError ? error.code : 'provider_failure');
+  });
+  return handle;
 }
 
 /** @alpha */
@@ -419,7 +638,7 @@ export function createTurnkeyBrowserRuntime(
     });
   };
 
-  return {
+  const runtime: TurnkeyBrowserRuntime = {
     get generation() {
       return generation;
     },
@@ -447,6 +666,7 @@ export function createTurnkeyBrowserRuntime(
     },
     async reset() {
       generation += 1;
+      activeWalletExports.get(runtime)?.();
       const turnkey = await turnkeyPromise?.catch(() => null);
       const client = await clientPromise?.catch(() => null);
       try {
@@ -462,6 +682,7 @@ export function createTurnkeyBrowserRuntime(
       }
     },
   };
+  return runtime;
 }
 
 function assertCurrentGeneration(runtime: TurnkeyBrowserRuntime, generation: number): void {

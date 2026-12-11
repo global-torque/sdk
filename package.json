@@ -1,7 +1,7 @@
 {
   "name": "@global-torque/sdk",
   "private": false,
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "Framework-free investment resources, transport, and injected EVM wallet building blocks.",
   "keywords": [
     "eip-7702",
@@ -58,6 +58,7 @@
   "dependencies": {
     "@alchemy/wallet-apis": "^5.2.7",
     "@turnkey/crypto": "^2.10.0",
+    "@turnkey/iframe-stamper": "2.11.1",
     "@turnkey/sdk-browser": "^6.1.1",
     "@turnkey/viem": "0.14.31",
     "ajv": "^8.20.0",

@@ -3472,6 +3472,14 @@ export interface StartTurnkeyEmailOtpInput<TContext> {
     signal?: AbortSignal;
 }
 
+// @alpha
+export function startTurnkeyWalletAccountExport(input: {
+    runtime: TurnkeyBrowserRuntime;
+    identity: TurnkeyBrowserIdentity;
+    iframeContainerId: string;
+    signal?: AbortSignal;
+}): TurnkeyWalletAccountExport;
+
 // @public (undocumented)
 export interface SubmitInvestmentSignatureInput extends InvestmentStepInput {
     // (undocumented)
@@ -3727,6 +3735,27 @@ export interface TurnkeyVerificationTokenProof {
     // (undocumented)
     tokenId: string;
 }
+
+// @alpha (undocumented)
+export interface TurnkeyWalletAccountExport {
+    // (undocumented)
+    readonly displayed: Promise<{
+        status: 'displayed';
+        expiresAt: number;
+    }>;
+    // (undocumented)
+    dispose(): void;
+}
+
+// @alpha (undocumented)
+export class TurnkeyWalletAccountExportError extends Error {
+    constructor(code: TurnkeyWalletAccountExportErrorCode);
+    // (undocumented)
+    readonly code: TurnkeyWalletAccountExportErrorCode;
+}
+
+// @alpha (undocumented)
+export type TurnkeyWalletAccountExportErrorCode = 'cancelled' | 'expired' | 'mismatch' | 'duplicate' | 'unsupported' | 'incomplete' | 'timeout' | 'provider_failure';
 
 // @public (undocumented)
 export interface UpdateProfileInput {

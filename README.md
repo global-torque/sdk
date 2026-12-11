@@ -242,6 +242,8 @@ load provider dependencies:
 - `@global-torque/sdk/wallet/turnkey`
 - `@global-torque/sdk/wallet/sponsored-calls`
 
+`startTurnkeyWalletAccountExport` from the Turnkey subpath displays an exact, registered wallet account in Turnkey's isolated export iframe. Supply the active browser runtime, complete registered identity, and the ID of an existing container element. Start it only after an explicit user action. Its `displayed` promise resolves after the iframe acknowledges the encrypted bundle, with the session expiry in Unix seconds. It does not return the key or bundle. Call `dispose()` when the view closes or its identity changes. Resetting an SDK-created runtime also disposes its active export. Hosts that inject a runtime must dispose the handle when that runtime resets. Cancellation cannot undo an already submitted provider activity. Export does not delete the provider key, and the app cannot verify that the user saved a backup.
+
 ```ts
 import {
   createAlchemyEip7702Activator,

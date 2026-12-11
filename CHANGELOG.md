@@ -4,6 +4,10 @@ All notable public changes are recorded here. The package follows semantic
 versioning. Before `1.0`, breaking API changes require a new minor version;
 patch releases preserve the supported API.
 
+## 0.6.3 - 2026-12-11
+
+- Added isolated Turnkey wallet-account export with exact session and account binding, iframe acknowledgement, and explicit lifecycle cleanup.
+
 ## 0.6.2 - 2026-12-01
 
 - Corrected `UserRetrieveResponse.phone` validation to accept an empty optional
