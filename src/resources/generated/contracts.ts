@@ -36775,7 +36775,9 @@ export const analyticsLogResponseSchema = {
 
 /** Generated from the pinned backend contract. @public */
 export interface EsignDocumentCreate {
-  readonly investment_id: number;
+  readonly investment_id?: number;
+  readonly template_id?: number;
+  readonly values?: Readonly<Record<string, unknown>>;
   readonly [key: string]: unknown;
 }
 
@@ -36799,8 +36801,21 @@ export const esignDocumentCreateSchema = {
       minimum: 1,
       type: 'integer',
     },
+    template_id: {
+      description:
+        'DocuSeal template identifier for a standalone agreement. Required when investment_id is absent.',
+      example: 123,
+      minimum: 1,
+      type: 'integer',
+    },
+    values: {
+      additionalProperties: true,
+      description:
+        'Optional template field values to prefill for the signer. Investment agreements merge canonical investment.*, offer.*, and profile.* values; standalone agreements use only caller-supplied values.',
+      type: 'object',
+    },
   },
-  required: ['investment_id'],
+  anyOf: [{ required: ['investment_id'] }, { required: ['template_id'] }],
   type: 'object',
   $defs: {
     documentCreate: {
@@ -36812,8 +36827,21 @@ export const esignDocumentCreateSchema = {
           minimum: 1,
           type: 'integer',
         },
+        template_id: {
+          description:
+            'DocuSeal template identifier for a standalone agreement. Required when investment_id is absent.',
+          example: 123,
+          minimum: 1,
+          type: 'integer',
+        },
+        values: {
+          additionalProperties: true,
+          description:
+            'Optional template field values to prefill for the signer. Investment agreements merge canonical investment.*, offer.*, and profile.* values; standalone agreements use only caller-supplied values.',
+          type: 'object',
+        },
       },
-      required: ['investment_id'],
+      anyOf: [{ required: ['investment_id'] }, { required: ['template_id'] }],
       type: 'object',
     },
     RetrieveEsignResponse: {
@@ -36891,8 +36919,21 @@ export const esignDocumentResponseSchema = {
           minimum: 1,
           type: 'integer',
         },
+        template_id: {
+          description:
+            'DocuSeal template identifier for a standalone agreement. Required when investment_id is absent.',
+          example: 123,
+          minimum: 1,
+          type: 'integer',
+        },
+        values: {
+          additionalProperties: true,
+          description:
+            'Optional template field values to prefill for the signer. Investment agreements merge canonical investment.*, offer.*, and profile.* values; standalone agreements use only caller-supplied values.',
+          type: 'object',
+        },
       },
-      required: ['investment_id'],
+      anyOf: [{ required: ['investment_id'] }, { required: ['template_id'] }],
       type: 'object',
     },
     RetrieveEsignResponse: {

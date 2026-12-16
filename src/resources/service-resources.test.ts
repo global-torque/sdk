@@ -79,6 +79,16 @@ describe('low-level service resources', () => {
         },
         { status: 201 },
       ),
+      jsonResponse(
+        {
+          created_at: '2026-08-09T12:00:00Z',
+          entity_id: 'entity-456',
+          id: '32',
+          token: 'opaque-server-token',
+          uuid: '123e4567-e89b-12d3-a456-426614174000',
+        },
+        { status: 201 },
+      ),
     ]);
     const resource = createEsignResource(context.transport.createServiceClient('esign'));
     expect(() => resource.createDocument({ body: { investment_id: 0 } })).toThrow(
@@ -88,6 +98,11 @@ describe('low-level service resources', () => {
     const result = await resource.createDocument({ body: { investment_id: 45921 } });
     expect(result.data.entity_id).toBe('submission-1');
     expect(context.requests[0]?.url).toBe('https://esign.example.test/v1.0/auth/document');
+    const standalone = await resource.createDocument({ body: { template_id: 123 } });
+    expect(standalone.data.entity_id).toBe('entity-456');
+    expect(context.requests[1]?.url).toBe('https://esign.example.test/v1.0/auth/document');
+    expect(context.requests[1]?.method).toBe('POST');
+    expect(context.requests[1]?.body).toBe(JSON.stringify({ template_id: 123 }));
     expect(Object.keys(resource)).toEqual(['createDocument']);
     context.transport.dispose();
   });

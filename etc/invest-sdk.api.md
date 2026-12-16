@@ -697,7 +697,11 @@ export interface EsignDocumentCreate {
     // (undocumented)
     readonly [key: string]: unknown;
     // (undocumented)
-    readonly investment_id: number;
+    readonly investment_id?: number;
+    // (undocumented)
+    readonly template_id?: number;
+    // (undocumented)
+    readonly values?: Readonly<Record<string, unknown>>;
 }
 
 // @public
