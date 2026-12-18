@@ -4,6 +4,10 @@
 
 This package owns typed API clients, request and response contracts, transport errors, authentication integration, and injected wallet-protocol integrations. It does not own Vue state, navigation, screen composition, product workflows, or final business authorization.
 
+## Applicable skills
+
+Before planning, implementation, testing, or review of relevant work, load and apply `open-source-quality-steward` in your own session for reusable package or public API work.
+
 ## Source map and contracts
 
 `src/api-report.ts` is the API entry point; `src/` contains clients and public types. Use the declared package exports and preserve transport behavior for consumers. Product-facing reusable application behavior belongs to `torque-packages`, while final composition belongs to `webdevelop-platform`.
