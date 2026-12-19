@@ -24,14 +24,14 @@ The assigned check role is `ts_vue_check`. Use `pnpm@10.34.5` from the package m
 
 Resolve agents and skills by ID through OpenCode discovery. Read references relative to the loaded skill's base directory.
 
-| Step or responsibility | Agent source |
-| --- | --- |
-| Primary-owned steps and decisions | `primary`: [AGENTS.md](./AGENTS.md) |
-| Research report required before complexity assessment | `scout` |
-| Approved review remediation | `fixer` |
-| Specialist review (optional) | `review` |
-| Independent report synthesis | `review-consensus` |
-| Repository verifications | `ts_vue_check` |
-| Execute required checks | `ts_vue_check` |
-| Review-fix verification only | `verify` |
-| Test-value review | `test-value-review` |
+| Step or responsibility                                | Agent source                        |
+| ----------------------------------------------------- | ----------------------------------- |
+| Primary-owned steps and decisions                     | `primary`: [AGENTS.md](./AGENTS.md) |
+| Research report required before complexity assessment | `scout`                             |
+| Approved review remediation                           | `fixer`                             |
+| Specialist review (optional)                          | `review`                            |
+| Independent report synthesis                          | `review-consensus`                  |
+| Repository verifications                              | `ts_vue_check`                      |
+| Execute required checks                               | `ts_vue_check`                      |
+| Review-fix verification only                          | `verify`                            |
+| Test-value review                                     | `test-value-review`                 |
