@@ -6,7 +6,11 @@ This package owns typed API clients, request and response contracts, transport e
 
 ## Applicable skills
 
-Before planning, implementation, testing, or review of relevant work, load and apply `open-source-quality-steward` in your own session for reusable package or public API work.
+Before planning, implementation, testing, or review of relevant work, load and apply `open-source-quality-steward` in your own session for reusable package or public API work. Load `idempotency-key` for SDK HTTP POST, retry, or idempotency behavior; the SDK client owns the shared transport policy.
+
+## Framework and technical-review evidence
+
+The SDK is framework-free. For TypeScript, runtime, or transport behavior, inspect this package's `package.json` and `pnpm-lock.yaml`, then read focused documentation for the resolved language, runtime, or library version. Do not assume Vue or app-level state ownership. Every technical role, including architecture and technical reviewers, follows the workspace [Framework documentation and skill evidence](../AGENTS.md#framework-documentation-and-skill-evidence) rule in its own session and records actual skill IDs, exact references and pins, and the concrete constraint or reuse decision each informed. Missing required evidence makes a technical review inconclusive under workspace [Technical review evidence](../AGENTS.md#technical-review-evidence).
 
 ## Source map and contracts
 
