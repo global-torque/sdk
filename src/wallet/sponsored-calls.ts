@@ -286,12 +286,31 @@ export const assertExactSponsoredCall = (
   }
 };
 
-const transactionHashFromStatus = (status: unknown): `0x${string}` => {
-  const candidate = (status as { receipts?: readonly { transactionHash?: unknown }[] } | null)
-    ?.receipts?.[0]?.transactionHash;
-  const hash = typeof candidate === 'string' ? candidate.trim().toLowerCase() : '';
-  if (!TRANSACTION_HASH_PATTERN.test(hash)) {
+const transactionHashFromStatus = (
+  status: unknown,
+  callId: string,
+  expectedChainId: number,
+  requireIdentity = false,
+): `0x${string}` => {
+  const result = status as { id?: unknown; chainId?: unknown; receipts?: unknown } | null;
+  if (
+    (requireIdentity && (result?.id !== callId || result.chainId !== expectedChainId)) ||
+    (result?.id !== undefined && result.id !== callId) ||
+    (result?.chainId !== undefined && result.chainId !== expectedChainId)
+  ) {
+    throw new Error('The provider returned sponsored-call evidence for a different call or chain.');
+  }
+  if (!Array.isArray(result?.receipts) || result.receipts.length === 0) {
     throw new Error('The provider confirmed the sponsored call without a transaction hash.');
+  }
+  let hash = '';
+  for (const receipt of result.receipts) {
+    const candidate = (receipt as { transactionHash?: unknown } | null)?.transactionHash;
+    const next = typeof candidate === 'string' ? candidate.trim().toLowerCase() : '';
+    if (!TRANSACTION_HASH_PATTERN.test(next) || (hash && hash !== next)) {
+      throw new Error('The provider returned invalid or conflicting transaction hashes.');
+    }
+    hash = next;
   }
   return hash as `0x${string}`;
 };
@@ -513,11 +532,29 @@ export const createSponsoredCallExecutor = (
             throwOnFailure: true,
           });
         } catch (error) {
-          if (isTerminalFailure(error)) options.pendingStore?.clear(key, sender, expectedChainId);
+          if (isTerminalFailure(error)) {
+            if (input.onReceiptEvidence) {
+              let transactionHash: `0x${string}`;
+              try {
+                transactionHash = transactionHashFromStatus(
+                  (error as { result?: unknown } | null)?.result,
+                  callId,
+                  expectedChainId,
+                  true,
+                );
+              } catch {
+                throw error;
+              }
+              await registerEvidence('receipt', callId, () =>
+                input.onReceiptEvidence?.({ callId, transactionHash }),
+              );
+            }
+            options.pendingStore?.clear(key, sender, expectedChainId);
+          }
           throw error;
         }
         throwIfAborted(input.signal);
-        const transactionHash = transactionHashFromStatus(status);
+        const transactionHash = transactionHashFromStatus(status, callId, expectedChainId);
         await registerEvidence('receipt', callId, () =>
           input.onReceiptEvidence?.({ callId, transactionHash }),
         );
