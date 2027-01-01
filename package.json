@@ -1,7 +1,7 @@
 {
   "name": "@global-torque/sdk",
   "private": false,
-  "version": "0.6.4",
+  "version": "0.7.0",
   "description": "Framework-free investment resources, transport, and injected EVM wallet building blocks.",
   "keywords": [
     "eip-7702",
@@ -191,6 +191,10 @@
     "./wallet/sponsored-calls": {
       "types": "./dist/wallet/sponsored-calls.d.ts",
       "import": "./dist/wallet/sponsored-calls.js"
+    },
+    "./wallet/vault": {
+      "types": "./dist/wallet/vault.d.ts",
+      "import": "./dist/wallet/vault.js"
     }
   }
 }

@@ -341,7 +341,7 @@ export interface CreateFilerUploadUrlInput {
 export const createFormsResource: (client: SdkServiceClient) => FormsResource;
 
 // @public
-export const createFundManagerResource: (client: SdkServiceClient) => FundManagerResource;
+export const createFundManagerResource: (client: FundManagerResourceClient) => FundManagerResource;
 
 // @public
 export const createIdempotencyKeys: () => SdkIdempotencyKeys;
@@ -479,6 +479,24 @@ export const createVaultResource: (client: SdkServiceClient) => VaultResource;
 export const createWebSocketClient: (options: WebSocketClientOptions) => WebSocketClient;
 
 // @alpha (undocumented)
+export function decodeVaultOwnerCall(data: Hex): {
+    args: readonly [spender: `0x${string}`, amount: bigint];
+    functionName: "approve";
+} | {
+    args: readonly [assets: bigint, controller: `0x${string}`, owner: `0x${string}`];
+    functionName: "requestDeposit";
+} | {
+    args: readonly [assets: bigint, shares: bigint, `0x${string}`];
+    functionName: "fulfillDeposit";
+} | {
+    args: readonly [shares: bigint, assets: bigint, `0x${string}`];
+    functionName: "fulfillRedeem";
+} | {
+    args: readonly [assets: bigint];
+    functionName: "drawdownStrategyAssets";
+};
+
+// @alpha (undocumented)
 export const DEFAULT_EIP_7702_CONFIRMATION_TIMEOUT_MS = 120000;
 
 // @alpha (undocumented)
@@ -528,6 +546,9 @@ export interface DistributionsResource {
 
 // @public
 export type DistributionT = string;
+
+// @alpha (undocumented)
+export const DRAW_DOWN_STRATEGY_ASSETS_SELECTOR = "0xde34fff6";
 
 // @alpha (undocumented)
 export interface Eip7702ActivationProgress {
@@ -676,6 +697,9 @@ export interface EmploymentTypesRequestInput {
 export type EmptyResponse = Readonly<Record<string, never>>;
 
 // @alpha (undocumented)
+export function encodeVaultOwnerCall(input: VaultOwnerCall): Hex;
+
+// @alpha (undocumented)
 export function encryptTurnkeyOtpCode(otpCode: string, otpEncryptionTargetBundle: string, publicKey: string): Promise<string>;
 
 // @alpha (undocumented)
@@ -691,6 +715,9 @@ export interface EnsureEip7702DelegationInput {
     // (undocumented)
     signer: Eip7702Signer;
 }
+
+// @alpha (undocumented)
+export const ERC20_APPROVE_SELECTOR = "0x095ea7b3";
 
 // @public
 export interface EsignDocumentCreate {
@@ -989,6 +1016,9 @@ export interface FormsResource {
     createIncomingRequest(input: CreateIncomingRequestInput): Promise<SdkResult<IncomingRequestResponse>>;
 }
 
+// @public (undocumented)
+export const FUND_MANAGER_OFFER_WALLET_SIGNING_STAGES: readonly ["awaiting_signature", "submitted", "confirmed", "failed"];
+
 // @public
 export interface FundManagerAdminData {
     // (undocumented)
@@ -1023,6 +1053,94 @@ export interface FundManagerAdminData {
     readonly source: 'webdevelop-api' | (string & {});
     // (undocumented)
     readonly teamMembers: readonly OpenRecord[];
+}
+
+// @public (undocumented)
+export interface FundManagerOfferWalletMutationInput extends FundManagerOfferWalletOperationInput {
+    // (undocumented)
+    request?: MutationResourceRequestOptions;
+}
+
+// @public (undocumented)
+export interface FundManagerOfferWalletOperationInput {
+    // (undocumented)
+    fundSlug: string;
+    // (undocumented)
+    operationId: number;
+    // (undocumented)
+    request?: ResourceRequestOptions;
+}
+
+// @public (undocumented)
+export interface FundManagerOfferWalletOperationStatus {
+    // (undocumented)
+    failure_reason: string | null;
+    // (undocumented)
+    id: number;
+    // (undocumented)
+    selector: string;
+    // (undocumented)
+    status: string;
+    // (undocumented)
+    submission_status: string;
+    // (undocumented)
+    transaction_hash: string;
+}
+
+// @public (undocumented)
+export interface FundManagerOfferWalletSigningPayload {
+    // (undocumented)
+    amount_raw: string;
+    // (undocumented)
+    call_data: string;
+    // (undocumented)
+    call_target_address: string;
+    // (undocumented)
+    chain: string;
+    // (undocumented)
+    confirmation_target: number;
+    // (undocumented)
+    contract_function_selector: string;
+    // (undocumented)
+    from_address: string;
+    // (undocumented)
+    logical_call_data: string;
+    // (undocumented)
+    operation_id: number;
+    // (undocumented)
+    reused: boolean;
+    // (undocumented)
+    stage: (typeof FUND_MANAGER_OFFER_WALLET_SIGNING_STAGES)[number];
+    // (undocumented)
+    transaction_call_data: string;
+    // (undocumented)
+    transaction_to_address: string;
+}
+
+// @public (undocumented)
+export interface FundManagerOfferWalletSubmissionEvidence {
+    // (undocumented)
+    providerCallId: string;
+    // (undocumented)
+    transactionHash?: string;
+}
+
+// @public (undocumented)
+export interface FundManagerOfferWalletSubmissionInput extends FundManagerOfferWalletMutationInput {
+    // (undocumented)
+    evidence: FundManagerOfferWalletSubmissionEvidence;
+}
+
+// @public (undocumented)
+export interface FundManagerOfferWalletSubmissionResult {
+    // (undocumented)
+    operation_id: number;
+    // (undocumented)
+    provider_call_id: string;
+    // (undocumented)
+    reconcile_queued: boolean;
+    // (undocumented)
+    transaction_hash?: string;
 }
 
 // @public
@@ -1066,7 +1184,21 @@ export interface FundManagerProfileListResponse {
 // @public (undocumented)
 export interface FundManagerResource {
     // (undocumented)
+    armOfferWalletOperation(input: FundManagerOfferWalletMutationInput): Promise<SdkResult<FundManagerOfferWalletSigningPayload>>;
+    // (undocumented)
     getAdminData(input?: GetFundManagerAdminDataInput): Promise<SdkResult<FundManagerAdminData>>;
+    // (undocumented)
+    getOfferWalletOperation(input: FundManagerOfferWalletOperationInput): Promise<SdkResult<FundManagerOfferWalletOperationStatus>>;
+    // (undocumented)
+    prepareOfferWalletOperation(input: FundManagerOfferWalletOperationInput): Promise<SdkResult<FundManagerOfferWalletSigningPayload>>;
+    // (undocumented)
+    registerOfferWalletOperationSubmission(input: FundManagerOfferWalletSubmissionInput): Promise<SdkResult<FundManagerOfferWalletSubmissionResult>>;
+}
+
+// @public (undocumented)
+export interface FundManagerResourceClient {
+    // (undocumented)
+    request<T>(input: SdkValidatedRequestInput<T>): Promise<SdkResult<T>>;
 }
 
 // @public (undocumented)
@@ -1163,6 +1295,12 @@ export interface GetWalletTransactionsInput {
     // (undocumented)
     status?: EvmTransactionStatus;
 }
+
+// @alpha (undocumented)
+export function immutableVaultSigningPayloadMatches(prepared: VaultSigningPayloadFields, armed: Record<keyof VaultSigningPayloadFields, unknown> & {
+    stage?: unknown;
+    reused?: unknown;
+}): boolean;
 
 // @public
 export interface IncomingRequestCreate {
@@ -1814,6 +1952,9 @@ export type InvitationStatus = 'pending' | 'accepted' | 'expired' | 'cancelled';
 // @alpha
 export const isSponsoredCallEvidenceError: (error: unknown) => error is SponsoredCallEvidenceError;
 
+// @alpha (undocumented)
+export function isVaultTransactionConfirmed(client: VaultReceiptClient, hash: Hex): Promise<boolean>;
+
 // @public
 export type JsonSchemaDocument = Readonly<Record<string, unknown>>;
 
@@ -1868,6 +2009,14 @@ export interface ListVaultRedemptionsInput {
     // (undocumented)
     request?: VaultResourceRequestOptions;
 }
+
+// @alpha
+export const matchesPendingSponsoredCall: (pending: PendingSponsoredCall, expected: {
+    operationKey: string;
+    sender: string;
+    chainId: number;
+    call: SponsoredCall;
+}) => boolean;
 
 // @public
 export type MutationResourceRequestOptions = Omit<ResourceRequestOptions, 'idempotencyKey'>;
@@ -2688,6 +2837,41 @@ export function readTurnkeyVerificationTokenProof(verificationToken: string, opt
     now?: () => number;
 }): TurnkeyVerificationTokenProof;
 
+// @alpha (undocumented)
+export function readVaultAllowance(client: VaultContractReadClient, input: {
+    assetAddress: VaultAddress;
+    owner: VaultAddress;
+    spender: VaultAddress;
+}): Promise<bigint>;
+
+// @alpha (undocumented)
+export function readVaultChainHead(client: VaultHeadClient): Promise<bigint>;
+
+// @alpha (undocumented)
+export function readVaultDepositFulfillment(client: VaultContractReadClient, input: {
+    vaultAddress: VaultAddress;
+    controller: VaultAddress;
+}): Promise<{
+    pending: bigint;
+    claimable: bigint;
+    maxMint: bigint;
+}>;
+
+// @alpha (undocumented)
+export function readVaultDrawdownAvailability(client: VaultContractReadClient, vaultAddress: VaultAddress): Promise<{
+    available: bigint;
+    controller: VaultAddress;
+}>;
+
+// @alpha (undocumented)
+export function readVaultPendingDeposit(client: VaultContractReadClient, input: {
+    vaultAddress: VaultAddress;
+    controller: VaultAddress;
+}): Promise<bigint>;
+
+// @alpha (undocumented)
+export function readVaultTransactionBlock(client: VaultReceiptClient, hash: Hex): Promise<bigint | null>;
+
 // @public
 export interface RedemptionCommandResponse {
     // (undocumented)
@@ -2899,6 +3083,9 @@ export interface RegCFRequestInput {
     // (undocumented)
     readonly net_worth: number;
 }
+
+// @alpha
+export const requireSponsoredCallTransactionHash: (status: unknown, callId: string, expectedChainId: number) => `0x${string}`;
 
 // @alpha (undocumented)
 export function resolveTurnkeyWalletAccount(client: Pick<TurnkeyIndexedDbClient, 'getWalletAccounts'>, input: {
@@ -3395,7 +3582,13 @@ export class SponsoredCallEvidenceError extends Error {
 }
 
 // @alpha (undocumented)
-export type SponsoredCallEvidencePhase = 'submission' | 'receipt';
+export type SponsoredCallEvidencePhase = (typeof SponsoredCallEvidencePhases)[keyof typeof SponsoredCallEvidencePhases];
+
+// @alpha (undocumented)
+export const SponsoredCallEvidencePhases: {
+    readonly submission: "submission";
+    readonly receipt: "receipt";
+};
 
 // @alpha (undocumented)
 export interface SponsoredCallExecutor {
@@ -3414,11 +3607,23 @@ export interface SponsoredCallPendingStore {
 }
 
 // @alpha (undocumented)
+export type SponsoredCallPhase = (typeof SponsoredCallPhases)[keyof typeof SponsoredCallPhases];
+
+// @alpha (undocumented)
+export const SponsoredCallPhases: {
+    readonly checking: "checking";
+    readonly preparing: "preparing";
+    readonly submitted: "submitted";
+    readonly confirming: "confirming";
+    readonly verified: "verified";
+};
+
+// @alpha (undocumented)
 export interface SponsoredCallProgress {
     // (undocumented)
     callId?: string;
     // (undocumented)
-    phase: 'checking' | 'preparing' | 'submitted' | 'confirming' | 'verified';
+    phase: SponsoredCallPhase;
 }
 
 // @alpha (undocumented)
@@ -3954,6 +4159,193 @@ export const validateWalletAuthorizationSessionsResponse: SdkContractResponseVal
 // @public (undocumented)
 export const validateWalletTransactionsResponse: SdkContractResponseValidator<WalletTransactionsResponse>;
 
+// @alpha (undocumented)
+export const VAULT_FULFILL_DEPOSIT_SELECTOR = "0xbe9b55f9";
+
+// @alpha (undocumented)
+export const VAULT_FULFILL_REDEEM_SELECTOR = "0xc55790e3";
+
+// @alpha (undocumented)
+export const VAULT_OWNER_OPERATION_ABI: readonly [{
+    readonly type: "function";
+    readonly name: "approve";
+    readonly stateMutability: "nonpayable";
+    readonly inputs: readonly [{
+        readonly name: "spender";
+        readonly type: "address";
+    }, {
+        readonly name: "amount";
+        readonly type: "uint256";
+    }];
+    readonly outputs: readonly [{
+        readonly name: "approved";
+        readonly type: "bool";
+    }];
+}, {
+    readonly type: "function";
+    readonly name: "requestDeposit";
+    readonly stateMutability: "nonpayable";
+    readonly inputs: readonly [{
+        readonly name: "assets";
+        readonly type: "uint256";
+    }, {
+        readonly name: "controller";
+        readonly type: "address";
+    }, {
+        readonly name: "owner";
+        readonly type: "address";
+    }];
+    readonly outputs: readonly [{
+        readonly name: "requestId";
+        readonly type: "uint256";
+    }];
+}, {
+    readonly type: "function";
+    readonly name: "fulfillDeposit";
+    readonly stateMutability: "nonpayable";
+    readonly inputs: readonly [{
+        readonly name: "assets";
+        readonly type: "uint256";
+    }, {
+        readonly name: "shares";
+        readonly type: "uint256";
+    }, {
+        readonly name: "requestController";
+        readonly type: "address";
+    }];
+    readonly outputs: readonly [];
+}, {
+    readonly type: "function";
+    readonly name: "fulfillRedeem";
+    readonly stateMutability: "nonpayable";
+    readonly inputs: readonly [{
+        readonly name: "shares";
+        readonly type: "uint256";
+    }, {
+        readonly name: "assets";
+        readonly type: "uint256";
+    }, {
+        readonly name: "requestController";
+        readonly type: "address";
+    }];
+    readonly outputs: readonly [];
+}, {
+    readonly type: "function";
+    readonly name: "drawdownStrategyAssets";
+    readonly stateMutability: "nonpayable";
+    readonly inputs: readonly [{
+        readonly name: "assets";
+        readonly type: "uint256";
+    }];
+    readonly outputs: readonly [];
+}];
+
+// @alpha (undocumented)
+export const VAULT_READ_ABI: readonly [{
+    readonly type: "function";
+    readonly name: "allowance";
+    readonly stateMutability: "view";
+    readonly inputs: readonly [{
+        readonly name: "owner";
+        readonly type: "address";
+    }, {
+        readonly name: "spender";
+        readonly type: "address";
+    }];
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly type: "uint256";
+    }];
+}, {
+    readonly type: "function";
+    readonly name: "pendingDepositRequest";
+    readonly stateMutability: "view";
+    readonly inputs: readonly [{
+        readonly name: "requestId";
+        readonly type: "uint256";
+    }, {
+        readonly name: "controller";
+        readonly type: "address";
+    }];
+    readonly outputs: readonly [{
+        readonly name: "assets";
+        readonly type: "uint256";
+    }];
+}, {
+    readonly type: "function";
+    readonly name: "claimableDepositRequest";
+    readonly stateMutability: "view";
+    readonly inputs: readonly [{
+        readonly name: "requestId";
+        readonly type: "uint256";
+    }, {
+        readonly name: "controller";
+        readonly type: "address";
+    }];
+    readonly outputs: readonly [{
+        readonly name: "assets";
+        readonly type: "uint256";
+    }];
+}, {
+    readonly type: "function";
+    readonly name: "maxMint";
+    readonly stateMutability: "view";
+    readonly inputs: readonly [{
+        readonly name: "controller";
+        readonly type: "address";
+    }];
+    readonly outputs: readonly [{
+        readonly name: "shares";
+        readonly type: "uint256";
+    }];
+}, {
+    readonly type: "function";
+    readonly name: "freeLiquidAssets";
+    readonly stateMutability: "view";
+    readonly inputs: readonly [];
+    readonly outputs: readonly [{
+        readonly name: "assets";
+        readonly type: "uint256";
+    }];
+}, {
+    readonly type: "function";
+    readonly name: "fulfillmentController";
+    readonly stateMutability: "view";
+    readonly inputs: readonly [];
+    readonly outputs: readonly [{
+        readonly name: "controller";
+        readonly type: "address";
+    }];
+}];
+
+// @alpha (undocumented)
+export const VAULT_REQUEST_DEPOSIT_SELECTOR = "0x85b77f45";
+
+// @alpha (undocumented)
+export type VaultAddress = `0x${string}`;
+
+// @alpha (undocumented)
+export function vaultConfirmationDepth(head: bigint, block: bigint): bigint;
+
+// @alpha (undocumented)
+export interface VaultContractReadClient {
+    // (undocumented)
+    readContract(input: VaultReadBase & ({
+        functionName: 'allowance';
+        args: readonly [VaultAddress, VaultAddress];
+    } | {
+        functionName: 'pendingDepositRequest' | 'claimableDepositRequest';
+        args: readonly [bigint, VaultAddress];
+    } | {
+        functionName: 'maxMint';
+        args: readonly [VaultAddress];
+    } | {
+        functionName: 'freeLiquidAssets';
+    } | {
+        functionName: 'fulfillmentController';
+    })): Promise<unknown>;
+}
+
 // @public
 export interface VaultControllerAggregate {
     // (undocumented)
@@ -4044,6 +4436,12 @@ export interface VaultDeposit {
     readonly share_amount_raw?: RawUint256 | null;
 }
 
+// @alpha (undocumented)
+export interface VaultHeadClient {
+    // (undocumented)
+    getBlockNumber(): Promise<bigint>;
+}
+
 // @public
 export interface VaultLifecycle {
     // (undocumented)
@@ -4072,6 +4470,9 @@ export interface VaultOperations {
     readonly request?: OperationReference | null;
 }
 
+// @alpha (undocumented)
+export type VaultOwnerCall = ReturnType<typeof decodeVaultOwnerCall>;
+
 // @public
 export interface VaultPositionBalance {
     // (undocumented)
@@ -4080,6 +4481,25 @@ export interface VaultPositionBalance {
     readonly historical_claimed_shares_raw: RawUint256;
     // (undocumented)
     readonly share_balance_raw: RawUint256;
+}
+
+// @alpha (undocumented)
+export interface VaultReadBase {
+    // (undocumented)
+    abi: typeof VAULT_READ_ABI;
+    // (undocumented)
+    address: VaultAddress;
+}
+
+// @alpha (undocumented)
+export interface VaultReceiptClient {
+    // (undocumented)
+    getTransactionReceipt(input: {
+        hash: Hex;
+    }): Promise<{
+        blockNumber: bigint;
+        status: 'success' | 'reverted';
+    }>;
 }
 
 // @public (undocumented)
@@ -4148,6 +4568,9 @@ export interface VaultResource {
 
 // @public (undocumented)
 export type VaultResourceRequestOptions = Omit<SdkConvenienceRequestOptions, 'idempotencyKey' | 'operationId' | 'query' | 'responseMode' | 'responseValidator'>;
+
+// @alpha (undocumented)
+export type VaultSigningPayloadFields = Pick<FundManagerOfferWalletSigningPayload, 'operation_id' | 'chain' | 'from_address' | 'transaction_to_address' | 'transaction_call_data' | 'call_target_address' | 'contract_function_selector' | 'call_data' | 'logical_call_data' | 'amount_raw' | 'confirmation_target'>;
 
 // @public
 export interface VaultToken {

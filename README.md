@@ -241,6 +241,7 @@ load provider dependencies:
 - `@global-torque/sdk/wallet/eip7702`
 - `@global-torque/sdk/wallet/turnkey`
 - `@global-torque/sdk/wallet/sponsored-calls`
+- `@global-torque/sdk/wallet/vault`
 
 `startTurnkeyWalletAccountExport` from the Turnkey subpath displays an exact, registered wallet account in Turnkey's isolated export iframe. Supply the active browser runtime, complete registered identity, and the ID of an existing container element. Start it only after an explicit user action. Its `displayed` promise resolves after the iframe acknowledges the encrypted bundle, with the session expiry in Unix seconds. It does not return the key or bundle. Call `dispose()` when the view closes or its identity changes. Resetting an SDK-created runtime also disposes its active export. Hosts that inject a runtime must dispose the handle when that runtime resets. Cancellation cannot undo an already submitted provider activity. Export does not delete the provider key, and the app cannot verify that the user saved a backup.
 
@@ -286,6 +287,19 @@ policy. It persists and resumes the provider call ID, waits for a receipt, and
 requires a host-injected postcondition before clearing pending state. Business
 eligibility policy remains in the host application.
 
+`wallet/vault` provides injected-client chain reads, confirmation-depth helpers,
+protocol ABIs and selectors, owner-call encoding and decoding, and immutable
+signing-payload comparison. It does not choose an operation or submit a transaction.
+
+`SponsoredCallPhases` and `SponsoredCallEvidencePhases` expose progress and
+evidence phase constants. The executor's `beforeSubmit` hook runs after signing
+and before provider submission.
+`matchesPendingSponsoredCall` compares persisted call identity with the expected
+operation. `requireSponsoredCallTransactionHash` requires the expected provider
+call ID and chain and one consistent transaction hash. When a failed provider
+bundle contains valid receipt evidence, the executor awaits receipt registration
+before clearing pending state and propagating the failure.
+
 ## Contract-backed resources
 
 These explicit subpaths provide generated DTOs and synchronous validators:
@@ -323,9 +337,15 @@ The Users, Profiles, Invitations, Fund Manager, Filer, Distributions, and Forms
 subpaths contain request construction and synchronous JSON validation, not app
 state, workflows, routes, or UI policy.
 Ory sessions/settings remain in the host identity integration and there is no
-SDK settings resource. The full ERC-7540 prepare/arm/claim lifecycle is still
-deferred; `resources/vault` exposes only the operations present in its current
-package implementation.
+SDK settings resource. `resources/vault` exposes only the operations present in
+its current package implementation.
+
+The fund-manager resource exposes `getOfferWalletOperation`,
+`prepareOfferWalletOperation`, `armOfferWalletOperation`, and
+`registerOfferWalletOperationSubmission`. These use the configured service
+client's request transport. The host owns the operation workflow and may use
+the sponsored-call evidence hooks to register the provider call ID and receipt
+hash. Preparation uses POST, while arming and submission registration use PUT.
 
 Filer downloads require explicit credential separation. Construct the Filer
 resource with its authenticated API client plus two keyless clients: an
@@ -370,7 +390,8 @@ The package uses explicit exports only:
   `./resources/filer`, `./resources/forms`, `./resources/fund-manager`,
   `./resources/invitations`, `./resources/investments`, `./resources/offers`,
   `./resources/profiles`, `./resources/users`, and `./resources/vault`; and
-- `./wallet/eip7702`, `./wallet/turnkey`, and `./wallet/sponsored-calls`.
+- `./wallet/eip7702`, `./wallet/turnkey`, `./wallet/sponsored-calls`, and
+  `./wallet/vault`.
 
 ## Development
 

@@ -5,6 +5,8 @@ import {
   assertExactSponsoredCall,
   createBrowserSponsoredCallPendingStore,
   createSponsoredCallExecutor,
+  matchesPendingSponsoredCall,
+  requireSponsoredCallTransactionHash,
   SponsoredCallEvidenceError,
   type PendingSponsoredCall,
   type SponsoredCall,
@@ -35,25 +37,51 @@ const preparedOperation = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+const successfulStatus = (id: string): GetCallsStatusReturnType => ({
+  id,
+  chainId,
+  atomic: true,
+  version: '2.0.0',
+  status: 'success',
+  statusCode: 200,
+  receipts: [
+    {
+      transactionHash,
+      blockHash: transactionHash,
+      blockNumber: 1n,
+      gasUsed: 1n,
+      logs: [],
+      status: 'success',
+    },
+  ],
+});
+
 const createProvider = (
   options: {
     prepared?: unknown;
     submitted?: unknown;
     status?: unknown;
     waitError?: Error;
+    existingCallId?: string;
   } = {},
 ) => {
+  let acceptedId = options.existingCallId;
   const provider: SponsoredCallProvider = {
     prepareCalls: vi.fn().mockResolvedValue(options.prepared ?? preparedOperation()),
     signPreparedCalls: vi.fn().mockResolvedValue({ signature: '0x1234' }),
-    sendPreparedCalls: vi.fn().mockResolvedValue(options.submitted ?? { id: 'bundle_01J5' }),
+    sendPreparedCalls: vi.fn().mockImplementation(() => {
+      const submitted = options.submitted ?? { id: 'bundle_01J5' };
+      const id = (submitted as { id?: unknown } | null)?.id;
+      acceptedId = typeof id === 'string' ? id : undefined;
+      return Promise.resolve(submitted);
+    }),
     waitForCallsStatus: options.waitError
       ? vi.fn().mockRejectedValue(options.waitError)
-      : vi.fn().mockResolvedValue(
-          options.status ?? {
-            receipts: [{ transactionHash: transactionHash.toUpperCase().replace('0X', '0x') }],
-          },
-        ),
+      : vi.fn().mockImplementation(({ id }: { id: string }) => {
+          if (options.status !== undefined) return Promise.resolve(options.status);
+          if (id !== acceptedId) return Promise.reject(new Error('Unknown provider call ID.'));
+          return Promise.resolve(successfulStatus(id));
+        }),
   };
   return provider;
 };
@@ -84,6 +112,49 @@ const persistedCall = (overrides: Partial<PendingSponsoredCall> = {}): PendingSp
   ...overrides,
 });
 const persistedNow = () => Date.parse('2026-08-08T10:01:00.000Z');
+
+describe('sponsored-call public evidence helpers', () => {
+  const expected = { operationKey: 'erc7943.release:123', sender, chainId, call };
+
+  it('requires matching call and chain identity and one consistent transaction hash', () => {
+    const status = {
+      id: 'bundle_existing',
+      chainId,
+      receipts: [{ transactionHash }, { transactionHash: transactionHash.toUpperCase() }],
+    };
+    expect(requireSponsoredCallTransactionHash(status, 'bundle_existing', chainId)).toBe(
+      transactionHash,
+    );
+    for (const invalid of [
+      { ...status, id: undefined },
+      { ...status, id: 'other' },
+      { ...status, chainId: undefined },
+      { ...status, chainId: 1 },
+      { ...status, receipts: [] },
+      { ...status, receipts: [{ transactionHash: '0x1234' }] },
+      { ...status, receipts: [{ transactionHash }, { transactionHash: `0x${'cd'.repeat(32)}` }] },
+    ]) {
+      expect(() =>
+        requireSponsoredCallTransactionHash(invalid, 'bundle_existing', chainId),
+      ).toThrow();
+    }
+  });
+
+  it('matches only the exact persisted operation and call', () => {
+    expect(matchesPendingSponsoredCall(persistedCall(), expected)).toBe(true);
+    for (const pending of [
+      persistedCall({ operationKey: 'other' }),
+      persistedCall({ sender: changedTarget }),
+      persistedCall({ chainId: 1 }),
+      persistedCall({ target: changedTarget }),
+      persistedCall({ data: '0x1234' }),
+      persistedCall({ value: '1' }),
+      persistedCall({ callId: '' }),
+    ]) {
+      expect(matchesPendingSponsoredCall(pending, expected)).toBe(false);
+    }
+  });
+});
 
 const executeInput = (
   provider: SponsoredCallProvider,
@@ -161,6 +232,24 @@ describe('exact sponsored-call validation', () => {
 });
 
 describe('sponsored-call executor', () => {
+  it('accepts a legacy successful status without call or chain identity', async () => {
+    const provider = createProvider({ status: { receipts: [{ transactionHash }] } });
+    const postcondition = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const executor = createSponsoredCallExecutor({ chainId });
+
+    await expect(executor.execute(executeInput(provider, postcondition))).resolves.toEqual({
+      alreadySatisfied: false,
+      callId: 'bundle_01J5',
+      transactionHash,
+    });
+    expect(provider.sendPreparedCalls).toHaveBeenCalledTimes(1);
+    expect(provider.waitForCallsStatus).toHaveBeenCalledWith({
+      id: 'bundle_01J5',
+      timeout: 120_000,
+      throwOnFailure: true,
+    });
+  });
+
   it('submits, persists, confirms, verifies, and clears an exact operation', async () => {
     const provider = createProvider();
     const pending = createPendingStore();
@@ -216,7 +305,7 @@ describe('sponsored-call executor', () => {
   });
 
   it('reconciles stored provider evidence even when the host postcondition is already true', async () => {
-    const provider = createProvider();
+    const provider = createProvider({ existingCallId: 'bundle_existing' });
     const pending = createPendingStore(persistedCall());
     const executor = createSponsoredCallExecutor({ chainId, pendingStore: pending.store });
     const onSubmissionEvidence = vi.fn();
@@ -249,7 +338,7 @@ describe('sponsored-call executor', () => {
   });
 
   it('resumes an exact fresh pending operation without preparing, signing, or sending again', async () => {
-    const provider = createProvider();
+    const provider = createProvider({ existingCallId: 'bundle_existing' });
     const pending = createPendingStore(persistedCall());
     const postcondition = vi.fn().mockResolvedValueOnce(true);
     const executor = createSponsoredCallExecutor({
@@ -273,7 +362,7 @@ describe('sponsored-call executor', () => {
   });
 
   it('resumes an exact old pending operation without submitting a replacement', async () => {
-    const provider = createProvider();
+    const provider = createProvider({ existingCallId: 'bundle_existing' });
     const pending = createPendingStore(persistedCall());
     const postcondition = vi.fn().mockResolvedValueOnce(true);
     const executor = createSponsoredCallExecutor({
@@ -330,7 +419,7 @@ describe('sponsored-call executor', () => {
     await expect(executor.execute(executeInput(provider, () => false))).rejects.toThrow(
       'already in progress',
     );
-    releaseWait({ receipts: [{ transactionHash }] });
+    releaseWait(successfulStatus('bundle_01J5'));
     await expect(first).resolves.toMatchObject({ callId: 'bundle_01J5' });
     expect(provider.sendPreparedCalls).toHaveBeenCalledTimes(1);
   });
@@ -386,7 +475,9 @@ describe('sponsored-call executor', () => {
     ).rejects.toThrow('without a transaction hash');
     const postcondition = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(false);
     await expect(
-      failedPostconditionExecutor.execute(executeInput(createProvider(), postcondition)),
+      failedPostconditionExecutor.execute(
+        executeInput(createProvider({ existingCallId: 'bundle_existing' }), postcondition),
+      ),
     ).rejects.toThrow('postcondition is not satisfied');
     expect(missingReceiptPending.current()?.callId).toBe('bundle_existing');
     expect(failedPostconditionPending.current()?.callId).toBe('bundle_existing');
@@ -663,7 +754,7 @@ describe('sponsored-call durable evidence', () => {
   });
 
   it('registers submission evidence with the stored ID on resume without re-sending', async () => {
-    const provider = createProvider();
+    const provider = createProvider({ existingCallId: 'bundle_existing' });
     const pending = createPendingStore(persistedCall());
     const onSubmissionEvidence = vi.fn().mockResolvedValue(undefined);
     const executor = createSponsoredCallExecutor({
