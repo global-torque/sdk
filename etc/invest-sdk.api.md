@@ -2106,7 +2106,7 @@ export interface OfferInvestmentProfile {
     // (undocumented)
     readonly accreditation_at?: string | null;
     // (undocumented)
-    readonly accreditation_status?: 'new' | 'pending' | 'info_required' | 'approved' | 'declined' | 'expired' | (string & {});
+    readonly accreditation_status?: 'new' | 'pending' | 'info_required' | 'reasonable_belief' | 'approved' | 'declined' | 'expired' | (string & {});
     // (undocumented)
     readonly data?: Readonly<Record<string, unknown>>;
     // (undocumented)

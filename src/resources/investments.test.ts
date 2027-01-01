@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { createInvestSdkTransport } from '../client.js';
 import { SdkResponseValidationError } from '../errors.js';
 import { createFetchScript, jsonResponse } from '../testing.js';
-import { createInvestmentsResource } from './investments.js';
+import {
+  createInvestmentsResource,
+  validateOfferInvestmentProfileListResponse,
+} from './investments.js';
 
 const pinnedInvestment = {
   id: 123,
@@ -106,6 +109,33 @@ const requestBody = (body: BodyInit | null | undefined) => {
 };
 
 describe('investments resource', () => {
+  it('validates reasonable-belief accreditation in offer investment profiles', () => {
+    expect(() =>
+      validateOfferInvestmentProfileListResponse.exact({
+        data: [{ accreditation_status: 'reasonable_belief' }],
+        count: 1,
+      }),
+    ).not.toThrow();
+    expect(() =>
+      validateOfferInvestmentProfileListResponse.exact({
+        data: [{ accreditation_status: 'approved' }],
+        count: 1,
+      }),
+    ).not.toThrow();
+    expect(() =>
+      validateOfferInvestmentProfileListResponse.exact({
+        data: [{ accreditation_status: 'unknown_status' }],
+        count: 1,
+      }),
+    ).toThrow('does not satisfy its exact contract');
+    expect(() =>
+      validateOfferInvestmentProfileListResponse({
+        data: [{ accreditation_status: 'unknown_status' }],
+        count: 1,
+      }),
+    ).not.toThrow();
+  });
+
   it('accepts pending shares in create, detail, and list responses', async () => {
     const context = setup([
       jsonResponse(pendingSharesInvestment),

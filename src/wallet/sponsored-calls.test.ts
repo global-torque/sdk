@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/unbound-method */
 import { describe, expect, it, vi } from 'vitest';
+import { BundleFailedError, type GetCallsStatusReturnType } from 'viem';
 import {
   assertExactSponsoredCall,
   createBrowserSponsoredCallPendingStore,
@@ -465,6 +466,172 @@ describe('sponsored-call executor', () => {
 });
 
 describe('sponsored-call durable evidence', () => {
+  const failedResult = (overrides: Record<string, unknown> = {}) =>
+    ({
+      atomic: true,
+      chainId,
+      id: 'bundle_01J5',
+      status: 'failure',
+      statusCode: 500,
+      version: '2.0.0',
+      receipts: [
+        {
+          transactionHash,
+          blockHash: transactionHash,
+          blockNumber: 1n,
+          gasUsed: 1n,
+          logs: [],
+          status: 'reverted',
+        },
+      ],
+      ...overrides,
+    }) as GetCallsStatusReturnType;
+
+  it('awaits failed bundle receipt registration before clearing and propagating the original failure', async () => {
+    const failure = new BundleFailedError(failedResult());
+    const provider = createProvider({ waitError: failure });
+    const pending = createPendingStore();
+    const executor = createSponsoredCallExecutor({
+      chainId,
+      pendingStore: pending.store,
+      now: persistedNow,
+    });
+    const postcondition = vi.fn().mockResolvedValue(false);
+    const progress = vi.fn();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const onReceiptEvidence = vi.fn(() => gate);
+    let settled = false;
+    const execution = executor
+      .execute({
+        ...executeInput(provider, postcondition),
+        onReceiptEvidence,
+        onProgress: progress,
+      })
+      .then(
+        () => {
+          settled = true;
+          return null;
+        },
+        (error: unknown) => {
+          settled = true;
+          return error;
+        },
+      );
+    try {
+      await vi.waitFor(() => expect(onReceiptEvidence).toHaveBeenCalledOnce(), { timeout: 500 });
+      expect(onReceiptEvidence).toHaveBeenCalledExactlyOnceWith({
+        callId: 'bundle_01J5',
+        transactionHash,
+      });
+      expect(pending.current()?.callId).toBe('bundle_01J5');
+      expect(pending.store.clear).not.toHaveBeenCalled();
+      expect(settled).toBe(false);
+    } finally {
+      release();
+    }
+    expect(await execution).toBe(failure);
+    expect(pending.current()).toBeNull();
+    expect(postcondition).toHaveBeenCalledTimes(1);
+    expect(progress).not.toHaveBeenCalledWith(expect.objectContaining({ phase: 'verified' }));
+  });
+
+  it('retains failed receipt evidence after registration error and resumes without another send', async () => {
+    const failure = new BundleFailedError(failedResult());
+    const provider = createProvider({ waitError: failure });
+    const pending = createPendingStore();
+    const executor = createSponsoredCallExecutor({
+      chainId,
+      pendingStore: pending.store,
+      now: persistedNow,
+    });
+    const cause = new Error('registration unavailable');
+    const onReceiptEvidence = vi.fn().mockRejectedValueOnce(cause).mockResolvedValue(undefined);
+    const postcondition = vi.fn().mockResolvedValue(false);
+    const input = { ...executeInput(provider, postcondition), onReceiptEvidence };
+
+    await expect(executor.execute(input)).rejects.toMatchObject({
+      name: 'SponsoredCallEvidenceError',
+      phase: 'receipt',
+      callId: 'bundle_01J5',
+      cause,
+    });
+    expect(pending.current()?.callId).toBe('bundle_01J5');
+    expect(pending.store.clear).not.toHaveBeenCalled();
+    await expect(executor.execute(input)).rejects.toBe(failure);
+    expect(onReceiptEvidence).toHaveBeenCalledTimes(2);
+    expect(onReceiptEvidence).toHaveBeenLastCalledWith({ callId: 'bundle_01J5', transactionHash });
+    expect(provider.prepareCalls).toHaveBeenCalledTimes(1);
+    expect(provider.signPreparedCalls).toHaveBeenCalledTimes(1);
+    expect(provider.sendPreparedCalls).toHaveBeenCalledTimes(1);
+    expect(postcondition).toHaveBeenCalledTimes(1);
+    expect(pending.current()).toBeNull();
+  });
+
+  it.each([
+    ['missing hash', { receipts: [] }],
+    ['malformed hash', { receipts: [{ transactionHash: '0x1234' }] }],
+    ['malformed receipt', { receipts: [{ transactionHash }, null] }],
+    [
+      'ambiguous hashes',
+      { receipts: [{ transactionHash }, { transactionHash: `0x${'cd'.repeat(32)}` }] },
+    ],
+    ['missing bundle identity', { id: undefined }],
+    ['different bundle', { id: 'bundle_other' }],
+    ['missing chain identity', { chainId: undefined }],
+    ['different chain', { chainId: 1 }],
+  ])('leaves failed bundle unresolved for %s', async (_label, overrides) => {
+    const failure = new BundleFailedError(failedResult(overrides));
+    const provider = createProvider({ waitError: failure });
+    const pending = createPendingStore();
+    const executor = createSponsoredCallExecutor({
+      chainId,
+      pendingStore: pending.store,
+      now: persistedNow,
+    });
+    const onReceiptEvidence = vi.fn();
+    const postcondition = vi.fn().mockResolvedValue(false);
+    await expect(
+      executor.execute({ ...executeInput(provider, postcondition), onReceiptEvidence }),
+    ).rejects.toBeDefined();
+    expect(onReceiptEvidence).not.toHaveBeenCalled();
+    expect(pending.current()?.callId).toBe('bundle_01J5');
+    expect(pending.store.clear).not.toHaveBeenCalled();
+    expect(postcondition).toHaveBeenCalledTimes(1);
+    expect(provider.sendPreparedCalls).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['different bundle', { id: 'bundle_other', chainId, receipts: [{ transactionHash }] }],
+    ['different chain', { id: 'bundle_01J5', chainId: 1, receipts: [{ transactionHash }] }],
+    [
+      'ambiguous hashes',
+      {
+        id: 'bundle_01J5',
+        chainId,
+        receipts: [{ transactionHash }, { transactionHash: `0x${'cd'.repeat(32)}` }],
+      },
+    ],
+  ])('rejects conflicting successful result evidence for %s', async (_label, status) => {
+    const provider = createProvider({ status });
+    const pending = createPendingStore();
+    const executor = createSponsoredCallExecutor({
+      chainId,
+      pendingStore: pending.store,
+      now: persistedNow,
+    });
+    const onReceiptEvidence = vi.fn();
+    const postcondition = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await expect(
+      executor.execute({ ...executeInput(provider, postcondition), onReceiptEvidence }),
+    ).rejects.toBeDefined();
+    expect(onReceiptEvidence).not.toHaveBeenCalled();
+    expect(pending.current()?.callId).toBe('bundle_01J5');
+    expect(postcondition).toHaveBeenCalledTimes(1);
+  });
+
   it('persists the call ID before awaiting submission evidence and confirmation', async () => {
     const provider = createProvider();
     const pending = createPendingStore();

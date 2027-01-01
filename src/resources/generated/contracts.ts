@@ -351,7 +351,14 @@ export interface OfferInvestmentProfile {
   readonly kyc_id?: string | null;
   readonly kyc_status?: 'new' | 'pending' | 'approved' | 'in_progress' | 'declined' | (string & {});
   readonly accreditation_status?:
-    'new' | 'pending' | 'info_required' | 'approved' | 'declined' | 'expired' | (string & {});
+    | 'new'
+    | 'pending'
+    | 'info_required'
+    | 'reasonable_belief'
+    | 'approved'
+    | 'declined'
+    | 'expired'
+    | (string & {});
   readonly escrow_id?: string | null;
   readonly kyc_at?: string | null;
   readonly accreditation_at?: string | null;
@@ -2747,7 +2754,15 @@ export const investmentDetailSchema = {
         },
         accreditation_status: {
           type: 'string',
-          enum: ['new', 'pending', 'info_required', 'approved', 'declined', 'expired'],
+          enum: [
+            'new',
+            'pending',
+            'info_required',
+            'reasonable_belief',
+            'approved',
+            'declined',
+            'expired',
+          ],
         },
         escrow_id: {
           anyOf: [
@@ -5444,7 +5459,15 @@ export const investmentListResponseSchema = {
         },
         accreditation_status: {
           type: 'string',
-          enum: ['new', 'pending', 'info_required', 'approved', 'declined', 'expired'],
+          enum: [
+            'new',
+            'pending',
+            'info_required',
+            'reasonable_belief',
+            'approved',
+            'declined',
+            'expired',
+          ],
         },
         escrow_id: {
           anyOf: [
@@ -8150,7 +8173,15 @@ export const confirmedInvestmentListResponseSchema = {
         },
         accreditation_status: {
           type: 'string',
-          enum: ['new', 'pending', 'info_required', 'approved', 'declined', 'expired'],
+          enum: [
+            'new',
+            'pending',
+            'info_required',
+            'reasonable_belief',
+            'approved',
+            'declined',
+            'expired',
+          ],
         },
         escrow_id: {
           anyOf: [
@@ -10865,7 +10896,15 @@ export const offerInvestmentProfileListResponseSchema = {
         },
         accreditation_status: {
           type: 'string',
-          enum: ['new', 'pending', 'info_required', 'approved', 'declined', 'expired'],
+          enum: [
+            'new',
+            'pending',
+            'info_required',
+            'reasonable_belief',
+            'approved',
+            'declined',
+            'expired',
+          ],
         },
         escrow_id: {
           anyOf: [
@@ -13503,7 +13542,15 @@ export const amountStepSchema = {
         },
         accreditation_status: {
           type: 'string',
-          enum: ['new', 'pending', 'info_required', 'approved', 'declined', 'expired'],
+          enum: [
+            'new',
+            'pending',
+            'info_required',
+            'reasonable_belief',
+            'approved',
+            'declined',
+            'expired',
+          ],
         },
         escrow_id: {
           anyOf: [
@@ -16132,7 +16179,15 @@ export const signatureStepSchema = {
         },
         accreditation_status: {
           type: 'string',
-          enum: ['new', 'pending', 'info_required', 'approved', 'declined', 'expired'],
+          enum: [
+            'new',
+            'pending',
+            'info_required',
+            'reasonable_belief',
+            'approved',
+            'declined',
+            'expired',
+          ],
         },
         escrow_id: {
           anyOf: [
@@ -18779,7 +18834,15 @@ export const reviewStepResponseSchema = {
         },
         accreditation_status: {
           type: 'string',
-          enum: ['new', 'pending', 'info_required', 'approved', 'declined', 'expired'],
+          enum: [
+            'new',
+            'pending',
+            'info_required',
+            'reasonable_belief',
+            'approved',
+            'declined',
+            'expired',
+          ],
         },
         escrow_id: {
           anyOf: [
@@ -21391,7 +21454,15 @@ export const emptyResponseSchema = {
         },
         accreditation_status: {
           type: 'string',
-          enum: ['new', 'pending', 'info_required', 'approved', 'declined', 'expired'],
+          enum: [
+            'new',
+            'pending',
+            'info_required',
+            'reasonable_belief',
+            'approved',
+            'declined',
+            'expired',
+          ],
         },
         escrow_id: {
           anyOf: [
@@ -24149,7 +24220,15 @@ export const positionResponseSchema = {
         },
         accreditation_status: {
           type: 'string',
-          enum: ['new', 'pending', 'info_required', 'approved', 'declined', 'expired'],
+          enum: [
+            'new',
+            'pending',
+            'info_required',
+            'reasonable_belief',
+            'approved',
+            'declined',
+            'expired',
+          ],
         },
         escrow_id: {
           anyOf: [
@@ -26768,7 +26847,15 @@ export const redemptionCommandResponseSchema = {
         },
         accreditation_status: {
           type: 'string',
-          enum: ['new', 'pending', 'info_required', 'approved', 'declined', 'expired'],
+          enum: [
+            'new',
+            'pending',
+            'info_required',
+            'reasonable_belief',
+            'approved',
+            'declined',
+            'expired',
+          ],
         },
         escrow_id: {
           anyOf: [
@@ -29384,7 +29471,15 @@ export const redemptionResponseSchema = {
         },
         accreditation_status: {
           type: 'string',
-          enum: ['new', 'pending', 'info_required', 'approved', 'declined', 'expired'],
+          enum: [
+            'new',
+            'pending',
+            'info_required',
+            'reasonable_belief',
+            'approved',
+            'declined',
+            'expired',
+          ],
         },
         escrow_id: {
           anyOf: [
@@ -32007,7 +32102,15 @@ export const redemptionListResponseSchema = {
         },
         accreditation_status: {
           type: 'string',
-          enum: ['new', 'pending', 'info_required', 'approved', 'declined', 'expired'],
+          enum: [
+            'new',
+            'pending',
+            'info_required',
+            'reasonable_belief',
+            'approved',
+            'declined',
+            'expired',
+          ],
         },
         escrow_id: {
           anyOf: [
