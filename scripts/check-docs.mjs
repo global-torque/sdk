@@ -55,6 +55,7 @@ const requiredExports = [
   './wallet/eip7702',
   './wallet/turnkey',
   './wallet/sponsored-calls',
+  './wallet/vault',
 ];
 for (const subpath of requiredExports) {
   if (!packageJson.exports[subpath]) failures.push(`missing explicit package export: ${subpath}`);
@@ -89,6 +90,7 @@ for (const requiredStatement of [
   '`@global-torque/sdk/wallet/sponsored-calls`',
   '`@global-torque/sdk/wallet/eip7702`',
   '`@global-torque/sdk/wallet/turnkey`',
+  '`@global-torque/sdk/wallet/vault`',
   '`@global-torque/sdk/websocket`',
   'MIT',
 ]) {

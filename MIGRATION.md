@@ -1,5 +1,27 @@
 # Migration guide
 
+## From SDK 0.5.0 to 0.7.0
+
+The 0.6.0 offer contract accepts exact decimal strings for `valuation`,
+`amount_raised`, and `target_raise`. Update consumers that assumed numeric
+values. Review the 0.6.x changelog for the other changes made since 0.5.0.
+
+Import vault chain helpers from `@global-torque/sdk/wallet/vault`. Inject the
+chain client and keep transaction submission and workflow decisions in the
+host. The fund-manager resource now provides offer-wallet status, preparation,
+arming, and submission-evidence operations through the configured service
+client. Preparation uses POST and inherits the transport's idempotency policy.
+Arming and submission registration use PUT. Confirm that the target deployment
+supports these operations before enabling them.
+
+For sponsored calls, use `beforeSubmit` for a final check after signing and
+before sending. Use `matchesPendingSponsoredCall` to compare persisted
+operation identity and `requireSponsoredCallTransactionHash` when call and chain
+identity must be present in receipt evidence. A failed provider bundle with
+valid receipt evidence now invokes the receipt hook before pending state is
+cleared and the failure is propagated. A receipt-hook error preserves pending
+evidence rather than submitting a replacement.
+
 ## From `0.1.0-alpha` response and transport behavior
 
 Generated resource response validators are forward-compatible by default.

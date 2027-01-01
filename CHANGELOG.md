@@ -4,7 +4,20 @@ All notable public changes are recorded here. The package follows semantic
 versioning. Before `1.0`, breaking API changes require a new minor version;
 patch releases preserve the supported API.
 
-## Unreleased
+## 0.7.0 - 2027-01-02
+
+- Added the `./wallet/vault` subpath for injected-client chain facts, protocol
+  selectors and ABIs, owner-call encoding and decoding, and immutable signing
+  payload comparison.
+- Added fund-manager offer-wallet operation status, prepare, arm, and submission
+  evidence methods using the configured service client.
+- Added `SponsoredCallPhases` and `SponsoredCallEvidencePhases` constants and
+  strict transaction-hash and pending-call matching helpers.
+- **Behavior change:** failed sponsored bundles with valid receipt evidence now await receipt
+  registration before pending cleanup and propagation of the provider failure.
+  Evidence-registration failures retain pending state.
+
+## 0.6.4 - 2026-12-16
 
 - Align e-sign `createDocument` with the backend contract: accept either
   `investment_id` or `template_id`, plus optional template values.

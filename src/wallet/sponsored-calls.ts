@@ -63,7 +63,14 @@ export interface SponsoredCallReceiptEvidence {
 }
 
 /** @alpha */
-export type SponsoredCallEvidencePhase = 'submission' | 'receipt';
+export const SponsoredCallEvidencePhases = {
+  submission: 'submission',
+  receipt: 'receipt',
+} as const;
+
+/** @alpha */
+export type SponsoredCallEvidencePhase =
+  (typeof SponsoredCallEvidencePhases)[keyof typeof SponsoredCallEvidencePhases];
 
 /**
  * Registering durable evidence failed. The provider call was accepted and
@@ -123,8 +130,20 @@ export interface ExecuteSponsoredCallInput {
 }
 
 /** @alpha */
+export const SponsoredCallPhases = {
+  checking: 'checking',
+  preparing: 'preparing',
+  submitted: 'submitted',
+  confirming: 'confirming',
+  verified: 'verified',
+} as const;
+
+/** @alpha */
+export type SponsoredCallPhase = (typeof SponsoredCallPhases)[keyof typeof SponsoredCallPhases];
+
+/** @alpha */
 export interface SponsoredCallProgress {
-  phase: 'checking' | 'preparing' | 'submitted' | 'confirming' | 'verified';
+  phase: SponsoredCallPhase;
   callId?: string;
 }
 
@@ -315,6 +334,13 @@ const transactionHashFromStatus = (
   return hash as `0x${string}`;
 };
 
+/** Require receipt evidence for the exact provider call and chain. @alpha */
+export const requireSponsoredCallTransactionHash = (
+  status: unknown,
+  callId: string,
+  expectedChainId: number,
+): `0x${string}` => transactionHashFromStatus(status, callId, expectedChainId, true);
+
 /**
  * Await one host evidence hook. A failure keeps the persisted provider call
  * intact and is surfaced as retryable, never as a provider-terminal failure.
@@ -340,6 +366,28 @@ const samePendingCall = (pending: PendingSponsoredCall, expected: PendingSponsor
   pending.value === expected.value &&
   Boolean(pending.callId.trim()) &&
   Number.isFinite(Date.parse(pending.submittedAt));
+
+/** Compare pending evidence with an exact authorized operation. @alpha */
+export const matchesPendingSponsoredCall = (
+  pending: PendingSponsoredCall,
+  expected: { operationKey: string; sender: string; chainId: number; call: SponsoredCall },
+): boolean => {
+  try {
+    providerCallId(pending.callId);
+    return samePendingCall(pending, {
+      operationKey: operationKey(expected.operationKey),
+      sender: normalizeAddress(expected.sender, 'sender'),
+      chainId: chainId(expected.chainId),
+      target: normalizeAddress(expected.call.to, 'call.to'),
+      data: normalizeData(expected.call.data),
+      value: String(callValue(expected.call.value)),
+      callId: pending.callId,
+      submittedAt: pending.submittedAt,
+    });
+  } catch {
+    return false;
+  }
+};
 
 /** Create a browser-backed exact-operation pending store. @alpha */
 export const createBrowserSponsoredCallPendingStore = (
@@ -461,7 +509,7 @@ export const createSponsoredCallExecutor = (
       inFlight.add(executionKey);
       try {
         throwIfAborted(input.signal);
-        input.onProgress?.({ phase: 'checking' });
+        input.onProgress?.({ phase: SponsoredCallPhases.checking });
         const expectedPending: PendingSponsoredCall = {
           operationKey: key,
           sender,
@@ -484,7 +532,7 @@ export const createSponsoredCallExecutor = (
         // check. It still has evidence to register and a receipt to reconcile;
         // neither elapsed time nor backend progress proves a replacement safe.
         if (!pending && (await input.postcondition())) {
-          input.onProgress?.({ phase: 'verified' });
+          input.onProgress?.({ phase: SponsoredCallPhases.verified });
           return { alreadySatisfied: true, callId: null, transactionHash: null };
         }
         throwIfAborted(input.signal);
@@ -498,7 +546,7 @@ export const createSponsoredCallExecutor = (
           } catch {
             throw new TypeError('now must return a valid epoch-millisecond timestamp.');
           }
-          input.onProgress?.({ phase: 'preparing' });
+          input.onProgress?.({ phase: SponsoredCallPhases.preparing });
           const prepared = await input.provider.prepareCalls({ account: sender, calls: [call] });
           throwIfAborted(input.signal);
           assertExactSponsoredCall(prepared, { sender, chainId: expectedChainId, call });
@@ -515,15 +563,15 @@ export const createSponsoredCallExecutor = (
           });
         }
 
-        input.onProgress?.({ phase: 'submitted', callId });
+        input.onProgress?.({ phase: SponsoredCallPhases.submitted, callId });
         // Registration runs on every attempt, fresh or resumed, and is awaited
         // before any confirmation wait: the owning operation must hold the
         // provider call ID before this browser can lose it.
-        await registerEvidence('submission', callId, () =>
+        await registerEvidence(SponsoredCallEvidencePhases.submission, callId, () =>
           input.onSubmissionEvidence?.({ callId }),
         );
         throwIfAborted(input.signal);
-        input.onProgress?.({ phase: 'confirming', callId });
+        input.onProgress?.({ phase: SponsoredCallPhases.confirming, callId });
         let status: unknown;
         try {
           status = await input.provider.waitForCallsStatus({
@@ -545,7 +593,7 @@ export const createSponsoredCallExecutor = (
               } catch {
                 throw error;
               }
-              await registerEvidence('receipt', callId, () =>
+              await registerEvidence(SponsoredCallEvidencePhases.receipt, callId, () =>
                 input.onReceiptEvidence?.({ callId, transactionHash }),
               );
             }
@@ -555,7 +603,7 @@ export const createSponsoredCallExecutor = (
         }
         throwIfAborted(input.signal);
         const transactionHash = transactionHashFromStatus(status, callId, expectedChainId);
-        await registerEvidence('receipt', callId, () =>
+        await registerEvidence(SponsoredCallEvidencePhases.receipt, callId, () =>
           input.onReceiptEvidence?.({ callId, transactionHash }),
         );
         if (!(await input.postcondition())) {
@@ -564,7 +612,7 @@ export const createSponsoredCallExecutor = (
           );
         }
         options.pendingStore?.clear(key, sender, expectedChainId);
-        input.onProgress?.({ phase: 'verified', callId });
+        input.onProgress?.({ phase: SponsoredCallPhases.verified, callId });
         return { alreadySatisfied: false, callId, transactionHash };
       } finally {
         inFlight.delete(executionKey);
