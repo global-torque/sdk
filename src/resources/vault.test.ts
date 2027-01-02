@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createInvestSdkTransport } from '../client.js';
 import { createFetchScript, jsonResponse } from '../testing.js';
-import { createVaultResource, validateRedemptionResponse } from './vault.js';
+import {
+  createVaultResource,
+  validatePositionResponse,
+  validateRedemptionResponse,
+} from './vault.js';
 
 const position = {
   offer_id: 77,
@@ -40,6 +44,29 @@ const redemption = {
   protocol_state: 'unconfirmed',
 };
 
+const deposit = {
+  investment_id: 123,
+  protocol_state: 'pending',
+  request_origin: 'application',
+  request_controller: {
+    chain_account_id: 55,
+    address: '0x0000000000000000000000000000000000000055',
+  },
+  custody: { state: 'held', wallet_address: null },
+  pending_assets_raw: '0',
+  claimable_assets_raw: '0',
+  claimable_shares_raw: '0',
+  claimed_assets_raw: '0',
+  claimed_shares_raw: '0',
+  controller_aggregate: {
+    pending_assets_raw: '0',
+    claimable_assets_raw: '0',
+    unassigned_pending_assets_raw: '0',
+    unassigned_claimable_assets_raw: '0',
+  },
+  operations: {},
+};
+
 const setup = (responses: readonly Response[]) => {
   const script = createFetchScript(responses);
   const transport = createInvestSdkTransport({
@@ -57,6 +84,50 @@ const setup = (responses: readonly Response[]) => {
 };
 
 describe('Vault resource', () => {
+  it.each(['not_started', 'committed', 'insufficient_capacity', 'pending', 'claimable', 'claimed'])(
+    'accepts deposit vault status %s in both response modes',
+    (vaultStatus) => {
+      const response = {
+        position: {
+          ...position,
+          vault: { ...position.vault, deposit: { ...deposit, vault_status: vaultStatus } },
+        },
+      };
+      expect(validatePositionResponse(response).position.vault.deposit).toMatchObject({
+        vault_status: vaultStatus,
+      });
+      expect(validatePositionResponse.exact(response).position.vault.deposit).toMatchObject({
+        vault_status: vaultStatus,
+      });
+    },
+  );
+
+  it('requires status on a deposit, permits null deposit, and preserves compatible future values', () => {
+    const response = (value: unknown) => ({
+      position: { ...position, vault: { ...position.vault, deposit: value } },
+    });
+    expect(validatePositionResponse.exact(response(null)).position.vault.deposit).toBeNull();
+    expect(() => validatePositionResponse(response(deposit))).toThrow('compatible contract');
+    expect(() => validatePositionResponse.exact(response(deposit))).toThrow('exact contract');
+    const nullStatus = { ...deposit, vault_status: null };
+    expect(() => validatePositionResponse(response(nullStatus))).toThrow('compatible contract');
+    expect(() => validatePositionResponse.exact(response(nullStatus))).toThrow('exact contract');
+    const future = { ...deposit, vault_status: 'future_status' };
+    expect(validatePositionResponse(response(future)).position.vault.deposit).toMatchObject({
+      vault_status: 'future_status',
+    });
+    expect(() => validatePositionResponse.exact(response(future))).toThrow('exact contract');
+    const legacy = {
+      ...deposit,
+      vault_status: 'pending',
+      request_effect_id: 901,
+      request_locked_at: '2026-02-10T14:45:00Z',
+    };
+    expect(validatePositionResponse.exact(response(legacy)).position.vault.deposit).toMatchObject(
+      legacy,
+    );
+  });
+
   it.each(['none', 'quarantined'] as const)(
     'accepts redemption protocol state %s in the exact generated contract',
     (protocolState) => {

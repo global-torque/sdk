@@ -4,6 +4,7 @@ import { SdkResponseValidationError } from '../errors.js';
 import { createFetchScript, jsonResponse } from '../testing.js';
 import {
   createInvestmentsResource,
+  validateInvestmentDetail,
   validateOfferInvestmentProfileListResponse,
 } from './investments.js';
 
@@ -109,6 +110,31 @@ const requestBody = (body: BodyInit | null | undefined) => {
 };
 
 describe('investments resource', () => {
+  it.each(['not_started', 'committed', 'insufficient_capacity', 'pending', 'claimable', 'claimed'])(
+    'accepts investment vault status %s in both response modes',
+    (vaultStatus) => {
+      const response = { ...pinnedInvestment, vault_status: vaultStatus };
+      expect(validateInvestmentDetail(response)).toMatchObject({ vault_status: vaultStatus });
+      expect(validateInvestmentDetail.exact(response)).toMatchObject({ vault_status: vaultStatus });
+    },
+  );
+
+  it('preserves optional investment status and legacy fields while tolerating future statuses', () => {
+    const legacy = {
+      ...pinnedInvestment,
+      vault_contract_id: 754,
+      vault_request_effect_id: 901,
+      vault_request_locked_at: '2026-02-10T14:45:00Z',
+    };
+    expect(validateInvestmentDetail.exact(legacy)).toMatchObject(legacy);
+    const nullStatus = { ...legacy, vault_status: null };
+    expect(() => validateInvestmentDetail(nullStatus)).toThrow('compatible contract');
+    expect(() => validateInvestmentDetail.exact(nullStatus)).toThrow('exact contract');
+    const future = { ...legacy, vault_status: 'future_status' };
+    expect(validateInvestmentDetail(future)).toMatchObject({ vault_status: 'future_status' });
+    expect(() => validateInvestmentDetail.exact(future)).toThrow('exact contract');
+  });
+
   it('validates reasonable-belief accreditation in offer investment profiles', () => {
     expect(() =>
       validateOfferInvestmentProfileListResponse.exact({
