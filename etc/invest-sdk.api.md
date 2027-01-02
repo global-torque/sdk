@@ -1625,6 +1625,8 @@ export interface InvestmentDetail {
     readonly vault_request_origin?: 'application' | 'chain' | (string & {});
     // (undocumented)
     readonly vault_requested_at?: string | null;
+    // (undocumented)
+    readonly vault_status?: 'not_started' | 'committed' | 'insufficient_capacity' | 'pending' | 'claimable' | 'claimed' | (string & {});
 }
 
 // @public (undocumented)
@@ -4434,6 +4436,8 @@ export interface VaultDeposit {
     readonly request_origin: 'application' | 'chain' | (string & {});
     // (undocumented)
     readonly share_amount_raw?: RawUint256 | null;
+    // (undocumented)
+    readonly vault_status: 'not_started' | 'committed' | 'insufficient_capacity' | 'pending' | 'claimable' | 'claimed' | (string & {});
 }
 
 // @alpha (undocumented)

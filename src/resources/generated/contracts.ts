@@ -82,6 +82,14 @@ export interface InvestmentDetail {
   readonly vault_requested_at?: string | null;
   readonly vault_claimable_at?: string | null;
   readonly vault_claimed_at?: string | null;
+  readonly vault_status?:
+    | 'not_started'
+    | 'committed'
+    | 'insufficient_capacity'
+    | 'pending'
+    | 'claimable'
+    | 'claimed'
+    | (string & {});
   readonly protocol_state?: 'unconfirmed' | 'pending' | 'claimable' | 'claimed' | (string & {});
   readonly vault?: VaultLifecycle | null;
 }
@@ -190,6 +198,14 @@ export interface VaultToken {
 /** Generated from the pinned backend contract. @public */
 export interface VaultDeposit {
   readonly investment_id: number;
+  readonly vault_status:
+    | 'not_started'
+    | 'committed'
+    | 'insufficient_capacity'
+    | 'pending'
+    | 'claimable'
+    | 'claimed'
+    | (string & {});
   readonly protocol_state: 'unconfirmed' | 'pending' | 'claimable' | 'claimed' | (string & {});
   readonly request_origin: 'application' | 'chain' | (string & {});
   readonly request_effect_id?: number | null;
@@ -868,6 +884,18 @@ export const investmentDetailSchema = {
         },
       ],
     },
+    vault_status: {
+      type: 'string',
+      enum: [
+        'not_started',
+        'committed',
+        'insufficient_capacity',
+        'pending',
+        'claimable',
+        'claimed',
+      ],
+      readOnly: true,
+    },
     protocol_state: {
       type: 'string',
       enum: ['unconfirmed', 'pending', 'claimable', 'claimed'],
@@ -1339,6 +1367,18 @@ export const investmentDetailSchema = {
             },
           ],
         },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
+        },
         protocol_state: {
           type: 'string',
           enum: ['unconfirmed', 'pending', 'claimable', 'claimed'],
@@ -1787,6 +1827,7 @@ export const investmentDetailSchema = {
       additionalProperties: false,
       required: [
         'investment_id',
+        'vault_status',
         'protocol_state',
         'request_origin',
         'request_controller',
@@ -1803,6 +1844,18 @@ export const investmentDetailSchema = {
         investment_id: {
           type: 'integer',
           format: 'int64',
+        },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
         },
         protocol_state: {
           type: 'string',
@@ -4044,6 +4097,18 @@ export const investmentListResponseSchema = {
             },
           ],
         },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
+        },
         protocol_state: {
           type: 'string',
           enum: ['unconfirmed', 'pending', 'claimable', 'claimed'],
@@ -4492,6 +4557,7 @@ export const investmentListResponseSchema = {
       additionalProperties: false,
       required: [
         'investment_id',
+        'vault_status',
         'protocol_state',
         'request_origin',
         'request_controller',
@@ -4508,6 +4574,18 @@ export const investmentListResponseSchema = {
         investment_id: {
           type: 'integer',
           format: 'int64',
+        },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
         },
         protocol_state: {
           type: 'string',
@@ -6758,6 +6836,18 @@ export const confirmedInvestmentListResponseSchema = {
             },
           ],
         },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
+        },
         protocol_state: {
           type: 'string',
           enum: ['unconfirmed', 'pending', 'claimable', 'claimed'],
@@ -7206,6 +7296,7 @@ export const confirmedInvestmentListResponseSchema = {
       additionalProperties: false,
       required: [
         'investment_id',
+        'vault_status',
         'protocol_state',
         'request_origin',
         'request_controller',
@@ -7222,6 +7313,18 @@ export const confirmedInvestmentListResponseSchema = {
         investment_id: {
           type: 'integer',
           format: 'int64',
+        },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
         },
         protocol_state: {
           type: 'string',
@@ -9481,6 +9584,18 @@ export const offerInvestmentProfileListResponseSchema = {
             },
           ],
         },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
+        },
         protocol_state: {
           type: 'string',
           enum: ['unconfirmed', 'pending', 'claimable', 'claimed'],
@@ -9929,6 +10044,7 @@ export const offerInvestmentProfileListResponseSchema = {
       additionalProperties: false,
       required: [
         'investment_id',
+        'vault_status',
         'protocol_state',
         'request_origin',
         'request_controller',
@@ -9945,6 +10061,18 @@ export const offerInvestmentProfileListResponseSchema = {
         investment_id: {
           type: 'integer',
           format: 'int64',
+        },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
         },
         protocol_state: {
           type: 'string',
@@ -12127,6 +12255,18 @@ export const amountStepSchema = {
             },
           ],
         },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
+        },
         protocol_state: {
           type: 'string',
           enum: ['unconfirmed', 'pending', 'claimable', 'claimed'],
@@ -12575,6 +12715,7 @@ export const amountStepSchema = {
       additionalProperties: false,
       required: [
         'investment_id',
+        'vault_status',
         'protocol_state',
         'request_origin',
         'request_controller',
@@ -12591,6 +12732,18 @@ export const amountStepSchema = {
         investment_id: {
           type: 'integer',
           format: 'int64',
+        },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
         },
         protocol_state: {
           type: 'string',
@@ -14764,6 +14917,18 @@ export const signatureStepSchema = {
             },
           ],
         },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
+        },
         protocol_state: {
           type: 'string',
           enum: ['unconfirmed', 'pending', 'claimable', 'claimed'],
@@ -15212,6 +15377,7 @@ export const signatureStepSchema = {
       additionalProperties: false,
       required: [
         'investment_id',
+        'vault_status',
         'protocol_state',
         'request_origin',
         'request_controller',
@@ -15228,6 +15394,18 @@ export const signatureStepSchema = {
         investment_id: {
           type: 'integer',
           format: 'int64',
+        },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
         },
         protocol_state: {
           type: 'string',
@@ -17419,6 +17597,18 @@ export const reviewStepResponseSchema = {
             },
           ],
         },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
+        },
         protocol_state: {
           type: 'string',
           enum: ['unconfirmed', 'pending', 'claimable', 'claimed'],
@@ -17867,6 +18057,7 @@ export const reviewStepResponseSchema = {
       additionalProperties: false,
       required: [
         'investment_id',
+        'vault_status',
         'protocol_state',
         'request_origin',
         'request_controller',
@@ -17883,6 +18074,18 @@ export const reviewStepResponseSchema = {
         investment_id: {
           type: 'integer',
           format: 'int64',
+        },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
         },
         protocol_state: {
           type: 'string',
@@ -20039,6 +20242,18 @@ export const emptyResponseSchema = {
             },
           ],
         },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
+        },
         protocol_state: {
           type: 'string',
           enum: ['unconfirmed', 'pending', 'claimable', 'claimed'],
@@ -20487,6 +20702,7 @@ export const emptyResponseSchema = {
       additionalProperties: false,
       required: [
         'investment_id',
+        'vault_status',
         'protocol_state',
         'request_origin',
         'request_controller',
@@ -20503,6 +20719,18 @@ export const emptyResponseSchema = {
         investment_id: {
           type: 'integer',
           format: 'int64',
+        },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
         },
         protocol_state: {
           type: 'string',
@@ -22805,6 +23033,18 @@ export const positionResponseSchema = {
             },
           ],
         },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
+        },
         protocol_state: {
           type: 'string',
           enum: ['unconfirmed', 'pending', 'claimable', 'claimed'],
@@ -23253,6 +23493,7 @@ export const positionResponseSchema = {
       additionalProperties: false,
       required: [
         'investment_id',
+        'vault_status',
         'protocol_state',
         'request_origin',
         'request_controller',
@@ -23269,6 +23510,18 @@ export const positionResponseSchema = {
         investment_id: {
           type: 'integer',
           format: 'int64',
+        },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
         },
         protocol_state: {
           type: 'string',
@@ -25432,6 +25685,18 @@ export const redemptionCommandResponseSchema = {
             },
           ],
         },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
+        },
         protocol_state: {
           type: 'string',
           enum: ['unconfirmed', 'pending', 'claimable', 'claimed'],
@@ -25880,6 +26145,7 @@ export const redemptionCommandResponseSchema = {
       additionalProperties: false,
       required: [
         'investment_id',
+        'vault_status',
         'protocol_state',
         'request_origin',
         'request_controller',
@@ -25896,6 +26162,18 @@ export const redemptionCommandResponseSchema = {
         investment_id: {
           type: 'integer',
           format: 'int64',
+        },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
         },
         protocol_state: {
           type: 'string',
@@ -28056,6 +28334,18 @@ export const redemptionResponseSchema = {
             },
           ],
         },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
+        },
         protocol_state: {
           type: 'string',
           enum: ['unconfirmed', 'pending', 'claimable', 'claimed'],
@@ -28504,6 +28794,7 @@ export const redemptionResponseSchema = {
       additionalProperties: false,
       required: [
         'investment_id',
+        'vault_status',
         'protocol_state',
         'request_origin',
         'request_controller',
@@ -28520,6 +28811,18 @@ export const redemptionResponseSchema = {
         investment_id: {
           type: 'integer',
           format: 'int64',
+        },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
         },
         protocol_state: {
           type: 'string',
@@ -30687,6 +30990,18 @@ export const redemptionListResponseSchema = {
             },
           ],
         },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
+        },
         protocol_state: {
           type: 'string',
           enum: ['unconfirmed', 'pending', 'claimable', 'claimed'],
@@ -31135,6 +31450,7 @@ export const redemptionListResponseSchema = {
       additionalProperties: false,
       required: [
         'investment_id',
+        'vault_status',
         'protocol_state',
         'request_origin',
         'request_controller',
@@ -31151,6 +31467,18 @@ export const redemptionListResponseSchema = {
         investment_id: {
           type: 'integer',
           format: 'int64',
+        },
+        vault_status: {
+          type: 'string',
+          enum: [
+            'not_started',
+            'committed',
+            'insufficient_capacity',
+            'pending',
+            'claimable',
+            'claimed',
+          ],
+          readOnly: true,
         },
         protocol_state: {
           type: 'string',
